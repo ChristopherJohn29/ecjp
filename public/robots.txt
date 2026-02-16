@@ -1,0 +1,11 @@
+# Robots.txt for East Coast Junk Pros
+# Allow all search engines to crawl the site
+
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: https://eastcoastjunkpros.com/sitemap.xml
+
+# Crawl-delay (optional, helps with server load)
+Crawl-delay: 1

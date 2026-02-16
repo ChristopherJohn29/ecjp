@@ -1,7 +1,11 @@
-import React, { useEffect, useState, Suspense, lazy } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import Hero from './components/Hero.jsx';
 import SiteHeader from './components/SiteHeader.jsx';
 import SEOHead from './components/SEOHead.jsx';
+import BlogList from './components/BlogList.jsx';
+import BlogPost from './components/BlogPost.jsx';
+import NotFound from './components/NotFound.jsx';
 
 // Lazy-load below-the-fold components to reduce initial JS bundle and JS work on first paint
 const Services = lazy(() => import('./components/Services.jsx'));
@@ -15,38 +19,82 @@ const CtaBanner = lazy(() => import('./components/CtaBanner.jsx'));
 const SiteFooter = lazy(() => import('./components/SiteFooter.jsx'));
 const PrivacyPolicy = lazy(() => import('./components/PrivacyPolicy.jsx'));
 const TermsAndConditions = lazy(() => import('./components/TermsAndConditions.jsx'));
+const ServiceDetail = lazy(() => import('./components/ServiceDetail.jsx'));
 import { seoMeta, buildCanonical } from './seo/seoMeta.js';
 
+const PATH_TO_KEY = {
+  '/': 'home',
+  '/why-us': 'why',
+  '/services': 'services',
+  '/pricing': 'pricing',
+  '/process': 'process',
+  '/areas': 'areas',
+  '/reviews': 'reviews',
+  '/faq': 'faq',
+  '/cta': 'cta',
+  '/privacy': 'privacy',
+  '/terms': 'terms'
+};
+
+const HASH_TO_PATH = {
+  '#why': '/why-us',
+  '#services': '/services',
+  '#pricing': '/pricing',
+  '#process': '/process',
+  '#areas': '/areas',
+  '#reviews': '/reviews',
+  '#faq': '/faq',
+  '#cta': '/cta',
+  '#privacy': '/privacy',
+  '#terms': '/terms',
+  '#top': '/',
+  '#home': '/'
+};
+
+const SCROLL_TARGETS = {
+  why: 'why',
+  services: 'services',
+  pricing: 'pricing',
+  process: 'process',
+  areas: 'areas',
+  reviews: 'reviews',
+  faq: 'faq',
+  cta: 'cta'
+};
+
 export default function App(){
-  const [activeKey, setActiveKey] = useState('home');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const normalizePath = (pathname = '/') => {
+    const trimmed = pathname.replace(/\/+$/, '');
+    return trimmed === '' ? '/' : trimmed;
+  };
+  const normalizedPath = normalizePath(location.pathname);
+  const activeKey = Object.prototype.hasOwnProperty.call(PATH_TO_KEY, normalizedPath)
+    ? PATH_TO_KEY[normalizedPath]
+    : null;
 
   useEffect(() => {
-    const mapHashToKey = (hash) => {
-      switch(hash){
-        case '#services': return 'services';
-        case '#pricing': return 'pricing';
-        case '#process': return 'process';
-        case '#areas': return 'areas';
-        case '#reviews': return 'reviews';
-        case '#faq': return 'faq';
-        case '#cta': return 'cta';
-        case '#top': return 'home';
-        case '#privacy': return 'privacy';
-        case '#terms': return 'terms';
-        default: return 'home';
-      }
-    };
-    const setFromHash = () => setActiveKey(mapHashToKey(window.location.hash));
-    setFromHash();
-    window.addEventListener('hashchange', setFromHash);
-    return () => window.removeEventListener('hashchange', setFromHash);
-  }, []);
+    if (!location.hash) return;
+    const nextPath = HASH_TO_PATH[location.hash];
+    if (nextPath && nextPath !== normalizedPath) {
+      navigate(nextPath, { replace: true });
+    }
+  }, [location.hash, navigate, normalizedPath]);
 
   useEffect(() => {
-    const hash = window.location.hash;
-    if (!hash || hash === '#top') return;
+    if (typeof window === 'undefined') return undefined;
 
-    const targetId = hash.slice(1);
+    if (!activeKey) return undefined;
+
+    if (activeKey === 'home' || activeKey === 'privacy' || activeKey === 'terms') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return undefined;
+    }
+
+    const targetId = SCROLL_TARGETS[activeKey];
+    if (!targetId) return undefined;
+
     let attempts = 0;
     const maxAttempts = 10;
 
@@ -57,7 +105,7 @@ export default function App(){
       return true;
     };
 
-    if (tryScroll()) return;
+    if (tryScroll()) return undefined;
 
     const timer = window.setInterval(() => {
       attempts += 1;
@@ -69,51 +117,96 @@ export default function App(){
     return () => window.clearInterval(timer);
   }, [activeKey]);
 
-  const meta = seoMeta[activeKey] || seoMeta.home;
+  const SectionPage = ({ sectionKey }) => {
+    const meta = seoMeta[sectionKey] || seoMeta.home;
+
+    return (
+      <>
+        <SEOHead
+          title={meta.title}
+          description={meta.description}
+          canonicalUrl={buildCanonical(meta.canonicalPath)}
+          ogTitle={meta.ogTitle}
+          ogDescription={meta.ogDescription}
+          ogImage={meta.ogImage}
+          ogUrl={buildCanonical(meta.canonicalPath)}
+          twitterImage={meta.twitterImage}
+        />
+        <Hero />
+        <Suspense fallback={null}>
+          <Services />
+          <WhyUs />
+          <Process />
+          <Pricing />
+          <ServiceAreas />
+          <Testimonials />
+          <Faq />
+          <CtaBanner />
+          <SiteFooter />
+        </Suspense>
+      </>
+    );
+  };
+
+  const PrivacyPage = () => (
+    <>
+      <SEOHead
+        title={seoMeta.privacy.title}
+        description={seoMeta.privacy.description}
+        canonicalUrl={buildCanonical(seoMeta.privacy.canonicalPath)}
+        ogTitle={seoMeta.privacy.ogTitle}
+        ogDescription={seoMeta.privacy.ogDescription}
+        ogImage={seoMeta.privacy.ogImage}
+        ogUrl={buildCanonical(seoMeta.privacy.canonicalPath)}
+        twitterImage={seoMeta.privacy.twitterImage}
+      />
+      <Suspense fallback={null}>
+        <PrivacyPolicy />
+        <SiteFooter />
+      </Suspense>
+    </>
+  );
+
+  const TermsPage = () => (
+    <>
+      <SEOHead
+        title={seoMeta.terms.title}
+        description={seoMeta.terms.description}
+        canonicalUrl={buildCanonical(seoMeta.terms.canonicalPath)}
+        ogTitle={seoMeta.terms.ogTitle}
+        ogDescription={seoMeta.terms.ogDescription}
+        ogImage={seoMeta.terms.ogImage}
+        ogUrl={buildCanonical(seoMeta.terms.canonicalPath)}
+        twitterImage={seoMeta.terms.twitterImage}
+      />
+      <Suspense fallback={null}>
+        <TermsAndConditions />
+        <SiteFooter />
+      </Suspense>
+    </>
+  );
 
   return (
     <>
-      {/* Dynamic SEO per in-page section via hash */}
-      <SEOHead
-        title={meta.title}
-        description={meta.description}
-        canonicalUrl={buildCanonical(meta.canonicalPath)}
-        ogTitle={meta.ogTitle}
-        ogDescription={meta.ogDescription}
-        ogImage={meta.ogImage}
-        ogUrl={buildCanonical(meta.canonicalPath)}
-        twitterImage={meta.twitterImage}
-      />
       <SiteHeader />
       <main id="main-content">
-        {/* Render a dedicated page for privacy when hash is #privacy; otherwise render the single-page sections */}
-        {activeKey === 'privacy' ? (
-          <Suspense fallback={null}>
-            <PrivacyPolicy />
-            <SiteFooter />
-          </Suspense>
-        ) : activeKey === 'terms' ? (
-          <Suspense fallback={null}>
-            <TermsAndConditions />
-            <SiteFooter />
-          </Suspense>
-        ) : (
-          <>
-            <Hero />
-            {/* Below-the-fold content is lazy-loaded to reduce initial bundle/hydration work on mobile */}
-            <Suspense fallback={null}>
-              <Services />
-              <WhyUs />
-              <Process />
-              <Pricing />
-              <ServiceAreas />
-              <Testimonials />
-              <Faq />
-              <CtaBanner />
-              <SiteFooter />
-            </Suspense>
-          </>
-        )}
+        <Routes>
+          <Route path="/" element={<SectionPage sectionKey="home" />} />
+          <Route path="/why-us" element={<SectionPage sectionKey="why" />} />
+          <Route path="/services" element={<SectionPage sectionKey="services" />} />
+          <Route path="/services/:slug" element={<ServiceDetail />} />
+          <Route path="/pricing" element={<SectionPage sectionKey="pricing" />} />
+          <Route path="/process" element={<SectionPage sectionKey="process" />} />
+          <Route path="/areas" element={<SectionPage sectionKey="areas" />} />
+          <Route path="/reviews" element={<SectionPage sectionKey="reviews" />} />
+          <Route path="/faq" element={<SectionPage sectionKey="faq" />} />
+          <Route path="/cta" element={<SectionPage sectionKey="cta" />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/blog" element={<BlogList />} />
+          <Route path="/blog/:slug" element={<BlogPost />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
       </main>
     </>
   );
